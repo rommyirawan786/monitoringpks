@@ -29,3 +29,15 @@ npx cap open android      # Build > Build APK(s)
 ## Analisa AI (opsional)
 Perlu internet dan API key. Salin `.env.example` menjadi `.env.local`, isi `VITE_GEMINI_API_KEY`, lalu build.
 Tanpa ini, fitur lain tetap berjalan normal.
+
+## Aplikasi Windows (.exe)
+Dibangun dengan Electron. Tersedia dua jenis file:
+- `Monitoring-PKS-Setup-1.0.0.exe` : installer (membuat shortcut di Desktop).
+- `Monitoring-PKS-Portable-1.0.0.exe` : langsung jalan tanpa instalasi (bisa dari flashdisk).
+
+Lewat GitHub: tab **Actions > Build Windows > Run workflow**, lalu unduh artifact **monitoring-pks-windows**.
+
+Di komputer Windows sendiri (Node.js 22): `npm install` lalu `npm run electron:build`. Hasilnya di folder `release/`.
+
+Data tersimpan di komputer (folder `%APPDATA%\Monitoring PKS`). Pakai **Cadangkan Data** secara berkala.
+Data di aplikasi Windows dan Android terpisah; pindahkan lewat Cadangkan Data > Pulihkan Data.

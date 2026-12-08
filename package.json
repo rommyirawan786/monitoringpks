@@ -10,7 +10,9 @@
     "android:add": "cap add android",
     "android:sync": "npm run build && cap sync android",
     "android:open": "cap open android",
-    "android:icons": "capacitor-assets generate --android"
+    "android:icons": "capacitor-assets generate --android",
+    "electron:dev": "npm run build && electron .",
+    "electron:build": "npm run build && electron-builder --win --publish never"
   },
   "dependencies": {
     "@capacitor/android": "^7.0.0",
@@ -35,6 +37,49 @@
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.17",
     "typescript": "~5.8.2",
-    "vite": "^6.2.0"
+    "vite": "^6.2.0",
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  },
+  "description": "Monitoring PKS dan perijinan RS PKU Muhammadiyah Gombong",
+  "author": "RS PKU Muhammadiyah Gombong",
+  "main": "electron/main.cjs",
+  "build": {
+    "appId": "id.or.pkugombong.monitoringpks",
+    "productName": "Monitoring PKS",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "build/icon.png"
+    ],
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "artifactName": "Monitoring-PKS-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "Monitoring-PKS-Portable-${version}.${ext}"
+    }
   }
 }
