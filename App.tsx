@@ -1,0 +1,426 @@
+
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { Agreement, Permit, SortField, SortOrder, AIAnalysisResult, AppTab } from './types';
+import { calculateStatus } from './utils/dateUtils';
+import { analyzeAgreements, isAiAvailable } from './services/geminiService';
+import { loadAgreements, loadPermits, saveAgreements, savePermits, clearAll, exportBackup, parseBackup } from './services/storage';
+import AgreementForm from './components/AgreementForm';
+import PermitForm from './components/PermitForm';
+import AgreementTable from './components/AgreementTable';
+import PermitTable from './components/PermitTable';
+import Dashboard from './components/Dashboard';
+
+const SAMPLE_AGREEMENTS: Omit<Agreement, 'id' | 'status'>[] = [
+      { agendaNumber: '1', agreementNumber: '001/PKS/2025', subject: 'Pembelian Consumibles Laboratorium', partnerName: 'PT. ARTHA GENETIKALAB INDONESIA', startDate: '2025-06-01', endDate: '2026-05-31' },
+      { agendaNumber: '2', agreementNumber: '045/LUF/2024', subject: 'Penyediaan Obat dan Alat Kesehatan', partnerName: 'PT. LUK ULO FARMA KEBUMEN', startDate: '2024-02-15', endDate: '2025-01-14' },
+      { agendaNumber: '3', agreementNumber: 'PKS-03/CSR/2026', subject: 'PKS CSR', partnerName: 'BPJS KESEHATAN', startDate: '2026-01-01', endDate: '2026-12-31' },
+      { agendaNumber: '4', agreementNumber: 'NUK/SOCA/2026', subject: 'Evaluasi TLD Mata SOCA', partnerName: 'NUKLINDOLAB KOPERASI JKRL', startDate: '2026-01-01', endDate: '2026-12-31' },
+      { agendaNumber: '5', agreementNumber: 'NUK/BDG/2026', subject: 'Evaluasi TLD Badge', partnerName: 'NUKLINDOLAB KOPERASI JKRL', startDate: '2026-01-01', endDate: '2026-12-31' },
+      { agendaNumber: '6', agreementNumber: 'TEL/PRIVY/2025', subject: 'Privy', partnerName: 'PT. Telekomunikasi Indonesia', startDate: '2025-09-01', endDate: '2026-08-30' },
+      { agendaNumber: '7', agreementNumber: 'HEX/OBAT/2025', subject: 'Penyediaan Obat', partnerName: 'PT. HEXPARM JAYA LABORATORIES', startDate: '2025-01-01', endDate: '2026-12-31' },
+      { agendaNumber: '8', agreementNumber: 'DEX/OBAT/2025', subject: 'Penyediaan Obat', partnerName: 'PT. DEXA MEDICA', startDate: '2025-01-01', endDate: '2026-12-31' },
+      { agendaNumber: '9', agreementNumber: 'BER/OBAT/2025', subject: 'Penyediaan Obat', partnerName: 'PT. BERNOFARM DIVISI GENERIK', startDate: '2025-01-01', endDate: '2026-12-31' },
+      { agendaNumber: '10', agreementNumber: 'ISS/CLEAN/2025', subject: 'Penyediaan Jasa Kebersihan, Security, Driver, Pest Control', partnerName: 'PT. ISS INDONESIA', startDate: '2025-01-01', endDate: '2026-12-31' },
+      { agendaNumber: '11', agreementNumber: 'B3/TRI/2025', subject: 'Tripartid Pengelolaan Limbah B3', partnerName: 'PT. PRIMA HIGINA SARANA - PT. GLOBAL ENVIRO NUSA', startDate: '2025-03-01', endDate: '2026-02-28' },
+      { agendaNumber: '12', agreementNumber: 'ML/PA/2024', subject: 'Pengambilan dan Pemeriksaan PA', partnerName: 'RSU Medika Lestari', startDate: '2024-10-02', endDate: '2026-09-30' },
+      { agendaNumber: '13', agreementNumber: 'AS/BENCANA/2024', subject: 'Kerjasama Pencegahan dan Penanggulangan Bencana', partnerName: 'RSU AMANAH SUMPIUH', startDate: '2024-10-23', endDate: '2026-09-22' },
+      { agendaNumber: '14', agreementNumber: 'DK/RUJUK/2024', subject: 'Pelayanan Rujukan Kesehatan', partnerName: 'RSUD DADI KELUARGA', startDate: '2024-10-31', endDate: '2026-09-01' },
+      { agendaNumber: '15', agreementNumber: 'INH/KES/2024', subject: 'Pelayanan Kesehatan dan Obat', partnerName: 'PT. Asuransi Jiwa Inhealth Indonesia', startDate: '2024-04-01', endDate: '2026-03-31' },
+      { agendaNumber: '16', agreementNumber: 'SUS/KES/2024', subject: 'Pelayanan Kesehatan', partnerName: 'PT. Sarana Usaha Sejahtera Insanpalapa (Telkomedika)', startDate: '2024-07-01', endDate: '2026-06-30' },
+      { agendaNumber: '17', agreementNumber: 'MED/KES/2024', subject: 'Pelayanan Kesehatan', partnerName: 'PT. MEDILINK DIGITAL MEDIKA', startDate: '2024-08-15', endDate: '2026-07-14' },
+      { agendaNumber: '18', agreementNumber: 'UMP/PEND/2023', subject: 'Pendidikan Penelitian dan Pengabdian Masyarakat', partnerName: 'FAKULTAS ILMU KESEHATAN UMP', startDate: '2023-05-02', endDate: '2026-04-01' },
+      { agendaNumber: '19', agreementNumber: 'PM/PA/2024', subject: 'Pengambilan dan Pemeriksaan PA', partnerName: 'RSU PERMATA MEDIKA', startDate: '2024-07-01', endDate: '2026-06-30' },
+      { agendaNumber: '20', agreementNumber: 'PKU/RUJUK/2024', subject: 'Pelayanan Rujukan', partnerName: 'RSU PKU MUHAMMADIYAH KUTOWINANGUN', startDate: '2024-06-01', endDate: '2026-05-31' },
+      { agendaNumber: '21', agreementNumber: 'ANI/RUJUK/2024', subject: 'Rujukan Pelayanan Kesehatan', partnerName: 'RSU AN NI\'MAH WANGON', startDate: '2024-03-05', endDate: '2026-03-04' },
+      { agendaNumber: '22', agreementNumber: 'DINKES/TBC/2024', subject: 'Pemanfaatan Alat Laboratorium - TBC', partnerName: 'DINAS KESEHATAN PROVINSI JAWA TENGAH', startDate: '2024-01-01', endDate: '2026-12-31' },
+      { agendaNumber: '23', agreementNumber: 'GOM/LOG/2023', subject: 'Pengadaan Logistik Umum RS', partnerName: 'PIMPINAN CABANG AISYIYAH GOMBONG', startDate: '2023-10-02', endDate: '2026-10-01' },
+      { agendaNumber: '24', agreementNumber: 'ALD/KAL/2023', subject: 'Kalibrasi Alat Kesehatan', partnerName: 'PT. ALDANA TEKNIK INDONESIA', startDate: '2023-11-01', endDate: '2026-10-31' },
+      { agendaNumber: '25', agreementNumber: 'PUR/PARS/2023', subject: 'Pelayanan Rujukan Parsial Diagnostik', partnerName: 'RSU Purwogondo', startDate: '2023-12-17', endDate: '2026-12-16' },
+      { agendaNumber: '26', agreementNumber: 'SDN/KES/2023', subject: 'Pelayanan Kesehatan di Sekolah', partnerName: 'SD NEGERI KEDUNGPUJI', startDate: '2023-09-26', endDate: '2026-09-25' },
+      { agendaNumber: '27', agreementNumber: 'ALH/RUJUK/2023', subject: 'Pelayanan Kesehatan Rujukan Tingkat Lanjutan', partnerName: 'SEKOLAH DASAR ISLAM AL HIKMAH SEMPOR', startDate: '2023-07-20', endDate: '2026-07-19' }
+];
+
+const SAMPLE_PERMITS: Permit[] = [
+  {
+    id: 'p-sample-1',
+    permitNumber: 'IMB/2023/1234',
+    permitName: 'Izin Mendirikan Bangunan Gedung A',
+    subject: 'Pembangunan Gedung Rawat Inap',
+    issuer: 'DPMPTSP Kebumen',
+    issueDate: '2023-01-10',
+    expiryDate: '2028-01-10',
+    status: 'active'
+  }
+];
+
+const App: React.FC = () => {
+  const [activeTab, setActiveTab] = useState<AppTab>('agreements');
+  
+  const [agreements, setAgreements] = useState<Agreement[]>([]);
+  const [permits, setPermits] = useState<Permit[]>([]);
+  const [isLoaded, setIsLoaded] = useState(false);
+  const [aiMessage, setAiMessage] = useState('');
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Muat data dari penyimpanan HP saat aplikasi dibuka
+  useEffect(() => {
+    (async () => {
+      const [savedA, savedP] = await Promise.all([loadAgreements(), loadPermits()]);
+      const a = savedA ?? SAMPLE_AGREEMENTS.map((x, idx) => ({ ...x, id: `sample-${idx}`, status: 'active' as const }));
+      const p = savedP ?? SAMPLE_PERMITS.map(x => ({ ...x }));
+      // hitung ulang status karena tanggal berjalan terus sejak data disimpan
+      setAgreements(a.map(x => ({ ...x, status: calculateStatus(x.endDate) })));
+      setPermits(p.map(x => ({ ...x, status: calculateStatus(x.expiryDate) })));
+      setIsLoaded(true);
+    })();
+  }, []);
+
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<Agreement | Permit | null>(null);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [sortField, setSortField] = useState<SortField>('endDate');
+  const [sortOrder, setSortOrder] = useState<SortOrder>('asc');
+  const [aiInsight, setAiInsight] = useState<AIAnalysisResult | null>(null);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [statusFilters, setStatusFilters] = useState<string[]>(['active', 'expiring', 'expired']);
+
+  useEffect(() => {
+    if (isLoaded) saveAgreements(agreements);
+  }, [agreements, isLoaded]);
+
+  useEffect(() => {
+    if (isLoaded) savePermits(permits);
+  }, [permits, isLoaded]);
+
+  useEffect(() => {
+    setSortField(activeTab === 'agreements' ? 'endDate' : 'expiryDate');
+    setAiInsight(null);
+  }, [activeTab]);
+
+  const handleAddOrEditAgreement = (data: Omit<Agreement, 'id' | 'status'>) => {
+    const status = calculateStatus(data.endDate);
+    if (editingItem && activeTab === 'agreements') {
+      setAgreements(prev => prev.map(a => a.id === editingItem.id ? { ...data, id: a.id, status } : a));
+    } else {
+      const newAgreement: Agreement = {
+        ...data,
+        id: Math.random().toString(36).substr(2, 9),
+        status
+      };
+      setAgreements(prev => [...prev, newAgreement]);
+    }
+    setIsFormOpen(false);
+    setEditingItem(null);
+  };
+
+  const handleAddOrEditPermit = (data: Omit<Permit, 'id' | 'status'>) => {
+    const status = calculateStatus(data.expiryDate);
+    if (editingItem && activeTab === 'permits') {
+      setPermits(prev => prev.map(p => p.id === editingItem.id ? { ...data, id: p.id, status } : p));
+    } else {
+      const newPermit: Permit = {
+        ...data,
+        id: Math.random().toString(36).substr(2, 9),
+        status
+      };
+      setPermits(prev => [...prev, newPermit]);
+    }
+    setIsFormOpen(false);
+    setEditingItem(null);
+  };
+
+  const handleDelete = (id: string) => {
+    if (window.confirm('Hapus data ini?')) {
+      if (activeTab === 'agreements') {
+        setAgreements(prev => prev.filter(a => a.id !== id));
+      } else {
+        setPermits(prev => prev.filter(p => p.id !== id));
+      }
+    }
+  };
+
+  const handleGetAiInsight = async () => {
+    if (!isAiAvailable()) {
+      setAiMessage('Analisa AI butuh koneksi internet dan API key. Fitur lain tetap bisa dipakai offline.');
+      return;
+    }
+    setAiMessage('');
+    setIsAnalyzing(true);
+    const dataToAnalyze = activeTab === 'agreements' ? (agreements as any[]) : (permits as any[]);
+    const result = await analyzeAgreements(dataToAnalyze);
+    setAiInsight(result);
+    if (!result) setAiMessage('Analisa gagal. Coba lagi saat koneksi internet stabil.');
+    setIsAnalyzing(false);
+  };
+
+  const toggleStatusFilter = (status: string) => {
+    setStatusFilters(prev => 
+      prev.includes(status) 
+        ? prev.filter(s => s !== status) 
+        : [...prev, status]
+    );
+  };
+
+  const filteredItems = useMemo(() => {
+    const items = activeTab === 'agreements' ? agreements : permits;
+    return items
+      .filter(item => {
+        const searchStr = activeTab === 'agreements' 
+          ? `${(item as Agreement).partnerName} ${(item as Agreement).agreementNumber} ${(item as Agreement).agendaNumber} ${(item as Agreement).subject}`
+          : `${(item as Permit).permitName} ${(item as Permit).permitNumber} ${(item as Permit).issuer} ${(item as Permit).subject}`;
+        
+        const matchesSearch = searchStr.toLowerCase().includes(searchTerm.toLowerCase());
+        const matchesStatus = statusFilters.includes(item.status);
+        
+        return matchesSearch && matchesStatus;
+      })
+      .sort((a: any, b: any) => {
+        const valA = a[sortField];
+        const valB = b[sortField];
+        if (sortOrder === 'asc') return valA > valB ? 1 : -1;
+        return valA < valB ? 1 : -1;
+      });
+  }, [agreements, permits, activeTab, searchTerm, sortField, sortOrder, statusFilters]);
+
+  return (
+    <div className="min-h-screen pb-10 bg-slate-50">
+      <header className="bg-indigo-700 text-white shadow-md sticky top-0 z-40">
+        <div className="container mx-auto px-4 py-3 flex flex-col md:flex-row justify-between items-center gap-4">
+          <div className="flex items-center gap-3">
+            <div className="bg-white/20 p-2 rounded-lg">
+              <i className="fa-solid fa-shield-halved text-xl"></i>
+            </div>
+            <div>
+              <h1 className="text-lg font-bold tracking-tight uppercase">MONITORING PKS RS PKU MUHAMMADIYAH GOMBONG</h1>
+              <p className="text-indigo-100 text-[10px] font-medium uppercase tracking-wider">Arsip Digital</p>
+            </div>
+          </div>
+          
+          <div className="flex items-center gap-2 w-full md:w-auto">
+            <div className="relative flex-grow md:flex-grow-0">
+              <i className="fa-solid fa-search absolute left-3 top-1/2 -translate-y-1/2 text-white/60 text-xs"></i>
+              <input 
+                type="text" 
+                placeholder={`Cari data...`} 
+                className="bg-white/10 border border-white/20 rounded-full py-1.5 pl-9 pr-4 text-xs focus:outline-none focus:ring-2 focus:ring-white/50 w-full md:w-64 placeholder-white/60"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+            </div>
+            <button 
+              onClick={() => { setEditingItem(null); setIsFormOpen(true); }}
+              className="bg-emerald-500 hover:bg-emerald-600 text-white px-4 py-1.5 rounded-full font-bold text-xs transition-all flex items-center gap-2 shadow-md shrink-0"
+            >
+              <i className="fa-solid fa-plus"></i>
+              <span>Tambah Baru</span>
+            </button>
+          </div>
+        </div>
+        
+        <div className="bg-indigo-800/40 backdrop-blur-sm border-t border-white/10">
+          <div className="container mx-auto px-4 flex">
+            <button 
+              onClick={() => setActiveTab('agreements')}
+              className={`px-6 py-2.5 text-[11px] font-bold uppercase tracking-widest transition-all border-b-2 ${activeTab === 'agreements' ? 'border-emerald-400 text-white bg-white/5' : 'border-transparent text-white/60 hover:text-white'}`}
+            >
+              <i className="fa-solid fa-file-contract mr-2"></i>
+              Agenda Kerjasama
+            </button>
+            <button 
+              onClick={() => setActiveTab('permits')}
+              className={`px-6 py-2.5 text-[11px] font-bold uppercase tracking-widest transition-all border-b-2 ${activeTab === 'permits' ? 'border-emerald-400 text-white bg-white/5' : 'border-transparent text-white/60 hover:text-white'}`}
+            >
+              <i className="fa-solid fa-stamp mr-2"></i>
+              Register Perijinan
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="container mx-auto px-4 mt-6 space-y-6">
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+          <div className="xl:col-span-8">
+            <Dashboard 
+              items={activeTab === 'agreements' ? agreements : permits} 
+              activeFilters={statusFilters}
+              onFilterToggle={toggleStatusFilter}
+              label={activeTab === 'agreements' ? 'Kerjasama' : 'Perijinan'}
+            />
+          </div>
+          <div className="xl:col-span-4">
+            <div className="bg-white rounded-xl shadow-sm border border-slate-200 h-full flex flex-col overflow-hidden">
+              <div className="bg-indigo-50 px-4 py-3 border-b border-slate-200 flex justify-between items-center">
+                <div className="flex items-center gap-2 text-indigo-700 font-bold uppercase text-[10px] tracking-wider">
+                  <i className="fa-solid fa-wand-magic-sparkles"></i>
+                  AI Analysis
+                </div>
+                <button 
+                  onClick={handleGetAiInsight}
+                  disabled={isAnalyzing || (activeTab === 'agreements' ? agreements.length : permits.length) === 0}
+                  className="text-indigo-600 hover:text-indigo-800 text-[10px] font-bold uppercase disabled:opacity-50"
+                >
+                  {isAnalyzing ? 'Menganalisa...' : 'Analisa AI'}
+                </button>
+              </div>
+              <div className="p-4 flex-grow">
+                {!aiInsight ? (
+                  <div className="text-center py-4">
+                    <p className="text-[11px] text-slate-500 leading-relaxed italic">{aiMessage || 'Gunakan AI untuk mendeteksi resiko jatuh tempo otomatis.'}</p>
+                  </div>
+                ) : (
+                  <div className="space-y-3 animate-in fade-in duration-500">
+                    <div>
+                      <h4 className="text-[9px] font-bold text-slate-400 uppercase mb-1">Ringkasan</h4>
+                      <p className="text-[11px] text-slate-600 leading-tight">{aiInsight.summary}</p>
+                    </div>
+                    {aiInsight.urgentActions.length > 0 && (
+                      <div className="bg-rose-50 p-2 rounded-lg border border-rose-100">
+                        <h4 className="text-[9px] font-bold text-rose-500 uppercase mb-1">Mendesak</h4>
+                        <ul className="space-y-1">
+                          {aiInsight.urgentActions.slice(0, 2).map((action, i) => (
+                            <li key={i} className="text-[10px] flex gap-2 text-rose-700 leading-tight">
+                              <span className="font-bold">•</span>
+                              {action}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-4 bg-white p-3 rounded-xl shadow-sm border border-slate-200">
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] font-bold text-slate-400 uppercase ml-2">Filter:</span>
+            <div className="flex gap-1.5">
+              <button 
+                onClick={() => toggleStatusFilter('active')}
+                className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase transition-all ${statusFilters.includes('active') ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-500'}`}
+              >
+                Aktif
+              </button>
+              <button 
+                onClick={() => toggleStatusFilter('expiring')}
+                className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase transition-all ${statusFilters.includes('expiring') ? 'bg-amber-400 text-white' : 'bg-slate-100 text-slate-500'}`}
+              >
+                Segera
+              </button>
+              <button 
+                onClick={() => toggleStatusFilter('expired')}
+                className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase transition-all ${statusFilters.includes('expired') ? 'bg-rose-500 text-white' : 'bg-slate-100 text-slate-500'}`}
+              >
+                Berakhir
+              </button>
+            </div>
+          </div>
+          
+          <button onClick={() => setStatusFilters(['active', 'expiring', 'expired'])} className="text-[10px] font-bold text-indigo-600 hover:underline">Tampilkan Semua Data</button>
+        </div>
+
+        <div className="w-full">
+          {activeTab === 'agreements' ? (
+            <AgreementTable 
+              agreements={filteredItems as Agreement[]} 
+              onEdit={(a) => { setEditingItem(a); setIsFormOpen(true); }}
+              onDelete={handleDelete}
+              sortField={sortField as any}
+              sortOrder={sortOrder}
+              onSort={(field) => {
+                if (field === sortField) setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
+                else { setSortField(field as any); setSortOrder('asc'); }
+              }}
+            />
+          ) : (
+            <PermitTable 
+              permits={filteredItems as Permit[]} 
+              onEdit={(p) => { setEditingItem(p); setIsFormOpen(true); }}
+              onDelete={handleDelete}
+              sortField={sortField as any}
+              sortOrder={sortOrder}
+              onSort={(field) => {
+                if (field === sortField) setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
+                else { setSortField(field as any); setSortOrder('asc'); }
+              }}
+            />
+          )}
+        </div>
+        
+        <div className="flex flex-wrap justify-center gap-6 pt-2">
+          <button
+            onClick={async () => {
+              try { await exportBackup(agreements, permits); }
+              catch (e) { alert('Gagal membuat cadangan data.'); }
+            }}
+            className="text-[10px] font-bold text-indigo-600 hover:text-indigo-800 uppercase tracking-widest flex items-center gap-2"
+          >
+            <i className="fa-solid fa-file-export"></i>
+            Cadangkan Data
+          </button>
+          <button
+            onClick={() => fileInputRef.current?.click()}
+            className="text-[10px] font-bold text-indigo-600 hover:text-indigo-800 uppercase tracking-widest flex items-center gap-2"
+          >
+            <i className="fa-solid fa-file-import"></i>
+            Pulihkan Data
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json,application/json"
+            className="hidden"
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (!file) return;
+              try {
+                const backup = parseBackup(await file.text());
+                if (!window.confirm(`Pulihkan ${backup.agreements.length} kerjasama dan ${backup.permits.length} perijinan? Data saat ini akan diganti.`)) return;
+                setAgreements(backup.agreements.map(x => ({ ...x, status: calculateStatus(x.endDate) })));
+                setPermits(backup.permits.map(x => ({ ...x, status: calculateStatus(x.expiryDate) })));
+              } catch (err) {
+                alert('File cadangan tidak valid.');
+              }
+            }}
+          />
+          <button
+            onClick={async () => {
+              if (window.confirm('Bersihkan semua data? Tindakan ini tidak bisa dibatalkan.')) {
+                setAgreements([]);
+                setPermits([]);
+                await clearAll();
+              }
+            }}
+            className="text-[10px] font-bold text-slate-400 hover:text-rose-500 transition-colors uppercase tracking-widest flex items-center gap-2"
+          >
+            <i className="fa-solid fa-trash-can"></i>
+            Reset Database
+          </button>
+        </div>
+      </main>
+
+      {isFormOpen && activeTab === 'agreements' && (
+        <AgreementForm 
+          isOpen={isFormOpen}
+          onClose={() => setIsFormOpen(false)}
+          onSubmit={handleAddOrEditAgreement}
+          initialData={editingItem as Agreement}
+        />
+      )}
+
+      {isFormOpen && activeTab === 'permits' && (
+        <PermitForm 
+          isOpen={isFormOpen}
+          onClose={() => setIsFormOpen(false)}
+          onSubmit={handleAddOrEditPermit}
+          initialData={editingItem as Permit}
+        />
+      )}
+    </div>
+  );
+};
+
+export default App;

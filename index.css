@@ -1,0 +1,11 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html, body { font-family: 'Inter', sans-serif; }
+body {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background-color: #4338ca; /* warna status bar saat overscroll */
+}
+#root { background-color: #f8fafc; min-height: 100vh; }
