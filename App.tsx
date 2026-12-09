@@ -3,7 +3,9 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Agreement, Permit, SortField, SortOrder, AIAnalysisResult, AppTab } from './types';
 import { calculateStatus } from './utils/dateUtils';
 import { analyzeAgreements, isAiAvailable } from './services/geminiService';
-import { loadAgreements, loadPermits, saveAgreements, savePermits, clearAll, exportBackup, parseBackup } from './services/storage';
+import { loadAgreements, loadPermits, saveAgreements, savePermits, clearAll, exportBackup, parseBackup, saveTextFile } from './services/storage';
+import { parseCSV, toCSV, decodeCsvBytes, agreementsToRows, permitsToRows, templateRows, importRows, dupKey, CsvKind } from './services/csv';
+import ImportCsvDialog from './components/ImportCsvDialog';
 import AgreementForm from './components/AgreementForm';
 import PermitForm from './components/PermitForm';
 import AgreementTable from './components/AgreementTable';
@@ -61,6 +63,10 @@ const App: React.FC = () => {
   const [isLoaded, setIsLoaded] = useState(false);
   const [aiMessage, setAiMessage] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const csvInputRef = useRef<HTMLInputElement>(null);
+  const [csvImport, setCsvImport] = useState<null | {
+    kind: CsvKind; fileName: string; items: (Agreement | Permit)[]; errors: string[]; duplicateCount: number;
+  }>(null);
 
   // Muat data dari penyimpanan HP saat aplikasi dibuka
   useEffect(() => {
@@ -159,6 +165,65 @@ const App: React.FC = () => {
         ? prev.filter(s => s !== status) 
         : [...prev, status]
     );
+  };
+
+  const csvKind: CsvKind = activeTab === 'agreements' ? 'agreements' : 'permits';
+  const tabLabel = activeTab === 'agreements' ? 'Kerjasama' : 'Perijinan';
+
+  const handleExportCsv = async () => {
+    try {
+      const rows = csvKind === 'agreements' ? agreementsToRows(agreements) : permitsToRows(permits);
+      await saveTextFile(`${tabLabel.toLowerCase()}-${new Date().toISOString().slice(0, 10)}.csv`, toCSV(rows), 'text/csv');
+    } catch (e) {
+      alert('Gagal mengekspor CSV.');
+    }
+  };
+
+  const handleTemplateCsv = async () => {
+    try {
+      await saveTextFile(`template-${tabLabel.toLowerCase()}.csv`, toCSV(templateRows(csvKind)), 'text/csv');
+    } catch (e) {
+      alert('Gagal membuat template CSV.');
+    }
+  };
+
+  const handleCsvFile = async (file: File) => {
+    try {
+      const rows = parseCSV(decodeCsvBytes(await file.arrayBuffer()));
+      const result = importRows(csvKind, rows);
+      const existing = new Set((csvKind === 'agreements' ? agreements : permits).map(i => dupKey(csvKind, i)));
+      const seen = new Set<string>();
+      let duplicateCount = 0;
+      for (const it of result.items) {
+        const k = dupKey(csvKind, it);
+        if (existing.has(k) || seen.has(k)) duplicateCount++;
+        seen.add(k);
+      }
+      setCsvImport({ kind: csvKind, fileName: file.name, items: result.items, errors: result.errors, duplicateCount });
+    } catch (err: any) {
+      alert(err?.message || 'File CSV tidak dapat dibaca.');
+    }
+  };
+
+  const applyCsvImport = (mode: 'append' | 'replace') => {
+    if (!csvImport) return;
+    const { kind, items } = csvImport;
+    if (kind === 'agreements') {
+      const incoming = items as Agreement[];
+      setAgreements(prev => {
+        if (mode === 'replace') return incoming;
+        const keys = new Set(prev.map(i => dupKey(kind, i)));
+        return [...prev, ...incoming.filter(i => { const k = dupKey(kind, i); if (keys.has(k)) return false; keys.add(k); return true; })];
+      });
+    } else {
+      const incoming = items as Permit[];
+      setPermits(prev => {
+        if (mode === 'replace') return incoming;
+        const keys = new Set(prev.map(i => dupKey(kind, i)));
+        return [...prev, ...incoming.filter(i => { const k = dupKey(kind, i); if (keys.has(k)) return false; keys.add(k); return true; })];
+      });
+    }
+    setCsvImport(null);
   };
 
   const sortOptions: { value: SortField; label: string }[] = activeTab === 'agreements'
@@ -396,6 +461,33 @@ const App: React.FC = () => {
           )}
         </div>
         
+        <div className="bg-white p-3 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
+          <span className="text-[10px] font-bold text-slate-400 uppercase">CSV {tabLabel}:</span>
+          <button onClick={handleExportCsv} className="text-[10px] font-bold text-emerald-600 hover:text-emerald-800 uppercase tracking-widest flex items-center gap-2">
+            <i className="fa-solid fa-file-csv"></i>
+            Ekspor CSV
+          </button>
+          <button onClick={() => csvInputRef.current?.click()} className="text-[10px] font-bold text-emerald-600 hover:text-emerald-800 uppercase tracking-widest flex items-center gap-2">
+            <i className="fa-solid fa-file-arrow-up"></i>
+            Impor CSV
+          </button>
+          <button onClick={handleTemplateCsv} className="text-[10px] font-bold text-slate-500 hover:text-slate-700 uppercase tracking-widest flex items-center gap-2">
+            <i className="fa-solid fa-table-list"></i>
+            Template CSV
+          </button>
+          <input
+            ref={csvInputRef}
+            type="file"
+            accept=".csv,text/csv,text/plain,application/vnd.ms-excel"
+            className="hidden"
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (file) await handleCsvFile(file);
+            }}
+          />
+        </div>
+
         <div className="flex flex-wrap justify-center gap-6 pt-2">
           <button
             onClick={async () => {
@@ -448,6 +540,20 @@ const App: React.FC = () => {
           </button>
         </div>
       </main>
+      {csvImport && (
+        <ImportCsvDialog
+          tabLabel={csvImport.kind === 'agreements' ? 'Kerjasama' : 'Perijinan'}
+          fileName={csvImport.fileName}
+          validCount={csvImport.items.length}
+          duplicateCount={csvImport.duplicateCount}
+          errors={csvImport.errors}
+          existingCount={csvImport.kind === 'agreements' ? agreements.length : permits.length}
+          onAppend={() => applyCsvImport('append')}
+          onReplace={() => applyCsvImport('replace')}
+          onClose={() => setCsvImport(null)}
+        />
+      )}
+
 
       {isFormOpen && activeTab === 'agreements' && (
         <AgreementForm 

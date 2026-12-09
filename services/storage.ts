@@ -46,6 +46,27 @@ export interface BackupFile {
   permits: Permit[];
 }
 
+// Simpan teks sebagai file: di Android dibuka lembar "Bagikan" (Drive, WhatsApp, Files, dll),
+// di Windows/browser langsung diunduh.
+export async function saveTextFile(name: string, content: string, mime: string) {
+  if (Capacitor.isNativePlatform()) {
+    const res = await Filesystem.writeFile({
+      path: name,
+      data: content,
+      directory: Directory.Cache,
+      encoding: Encoding.UTF8,
+    });
+    await Share.share({ title: name, url: res.uri, dialogTitle: 'Simpan file' });
+  } else {
+    const url = URL.createObjectURL(new Blob([content], { type: `${mime};charset=utf-8` }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+}
+
 export async function exportBackup(agreements: Agreement[], permits: Permit[]) {
   const payload: BackupFile = {
     app: 'monitoring-pks',
@@ -54,25 +75,8 @@ export async function exportBackup(agreements: Agreement[], permits: Permit[]) {
     agreements,
     permits,
   };
-  const json = JSON.stringify(payload, null, 2);
   const name = `backup-monitoring-pks-${new Date().toISOString().slice(0, 10)}.json`;
-
-  if (Capacitor.isNativePlatform()) {
-    const res = await Filesystem.writeFile({
-      path: name,
-      data: json,
-      directory: Directory.Cache,
-      encoding: Encoding.UTF8,
-    });
-    await Share.share({ title: name, url: res.uri, dialogTitle: 'Simpan file cadangan' });
-  } else {
-    const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = name;
-    a.click();
-    URL.revokeObjectURL(url);
-  }
+  await saveTextFile(name, JSON.stringify(payload, null, 2), 'application/json');
 }
 
 export function parseBackup(text: string): BackupFile {

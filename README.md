@@ -21,6 +21,13 @@ npx cap sync android
 npx cap open android      # Build > Build APK(s)
 ```
 
+## Ekspor / Impor CSV
+Di bagian bawah halaman, bar **CSV Kerjasama / CSV Perijinan** (mengikuti tab yang aktif):
+- **Ekspor CSV**: seluruh data tab itu, format titik koma + UTF-8, langsung terbuka benar di Excel.
+- **Impor CSV**: pilih file, lalu pilih *Tambahkan* (data yang sama dilewati) atau *Ganti semua*.
+- **Template CSV**: contoh file dengan judul kolom yang benar.
+Format tanggal yang dikenali: `2024-01-31`, `31/01/2024`, `31-01-2024`, `31 Januari 2024`. Kolom Status diabaikan saat impor (dihitung otomatis).
+
 ## Penyimpanan data
 - Data kerjasama & perijinan disimpan permanen di HP (Capacitor Preferences).
 - Menu bawah halaman: **Cadangkan Data** (simpan file .json, kirim ke WhatsApp/Drive) dan **Pulihkan Data**.
@@ -32,8 +39,8 @@ Tanpa ini, fitur lain tetap berjalan normal.
 
 ## Aplikasi Windows (.exe)
 Dibangun dengan Electron. Tersedia dua jenis file:
-- `Monitoring-PKS-Setup-1.1.0.exe` : installer (membuat shortcut di Desktop).
-- `Monitoring-PKS-Portable-1.1.0.exe` : langsung jalan tanpa instalasi (bisa dari flashdisk).
+- `Monitoring-PKS-Setup-1.2.0.exe` : installer (membuat shortcut di Desktop).
+- `Monitoring-PKS-Portable-1.2.0.exe` : langsung jalan tanpa instalasi (bisa dari flashdisk).
 
 Lewat GitHub: tab **Actions > Build Windows > Run workflow**, lalu unduh artifact **monitoring-pks-windows**.
 
