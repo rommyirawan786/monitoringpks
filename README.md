@@ -1,4 +1,4 @@
-# Monitoring PKS RS PKU Muhammadiyah Gombong (Android)(WIndows)
+# Monitoring PKS RS PKU Muhammadiyah Gombong (Android)(Windows)
 
 Aplikasi Android (Capacitor + React). Data tersimpan di penyimpanan HP dan bisa dipakai tanpa internet.
 
