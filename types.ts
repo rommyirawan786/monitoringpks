@@ -21,7 +21,9 @@ export interface Permit {
   status: 'active' | 'expiring' | 'expired';
 }
 
-export type SortField = 'endDate' | 'partnerName' | 'startDate' | 'expiryDate' | 'permitName';
+export type SortField =
+  | 'endDate' | 'partnerName' | 'startDate' | 'agreementNumber'
+  | 'expiryDate' | 'permitName' | 'issueDate' | 'issuer' | 'permitNumber';
 export type SortOrder = 'asc' | 'desc';
 
 export interface AIAnalysisResult {

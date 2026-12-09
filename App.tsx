@@ -161,6 +161,21 @@ const App: React.FC = () => {
     );
   };
 
+  const sortOptions: { value: SortField; label: string }[] = activeTab === 'agreements'
+    ? [
+        { value: 'endDate', label: 'Tanggal Habis' },
+        { value: 'startDate', label: 'Tanggal Terbit' },
+        { value: 'partnerName', label: 'Nama Instansi' },
+        { value: 'agreementNumber', label: 'No. Perjanjian' },
+      ]
+    : [
+        { value: 'expiryDate', label: 'Tanggal Habis' },
+        { value: 'issueDate', label: 'Tanggal Terbit' },
+        { value: 'permitName', label: 'Nama Perijinan' },
+        { value: 'issuer', label: 'Instansi Penerbit' },
+        { value: 'permitNumber', label: 'Nomor Izin' },
+      ];
+
   const filteredItems = useMemo(() => {
     const items = activeTab === 'agreements' ? agreements : permits;
     return items
@@ -175,10 +190,8 @@ const App: React.FC = () => {
         return matchesSearch && matchesStatus;
       })
       .sort((a: any, b: any) => {
-        const valA = a[sortField];
-        const valB = b[sortField];
-        if (sortOrder === 'asc') return valA > valB ? 1 : -1;
-        return valA < valB ? 1 : -1;
+        const cmp = String(a[sortField] ?? '').localeCompare(String(b[sortField] ?? ''), 'id', { numeric: true, sensitivity: 'base' });
+        return sortOrder === 'asc' ? cmp : -cmp;
       });
   }, [agreements, permits, activeTab, searchTerm, sortField, sortOrder, statusFilters]);
 
@@ -197,16 +210,6 @@ const App: React.FC = () => {
           </div>
           
           <div className="flex items-center gap-2 w-full md:w-auto">
-            <div className="relative flex-grow md:flex-grow-0">
-              <i className="fa-solid fa-search absolute left-3 top-1/2 -translate-y-1/2 text-white/60 text-xs"></i>
-              <input 
-                type="text" 
-                placeholder={`Cari data...`} 
-                className="bg-white/10 border border-white/20 rounded-full py-1.5 pl-9 pr-4 text-xs focus:outline-none focus:ring-2 focus:ring-white/50 w-full md:w-64 placeholder-white/60"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
-            </div>
             <button 
               onClick={() => { setEditingItem(null); setIsFormOpen(true); }}
               className="bg-emerald-500 hover:bg-emerald-600 text-white px-4 py-1.5 rounded-full font-bold text-xs transition-all flex items-center gap-2 shadow-md shrink-0"
@@ -293,6 +296,47 @@ const App: React.FC = () => {
           </div>
         </div>
 
+        <div className="flex flex-col md:flex-row md:items-center gap-3 bg-white p-3 rounded-xl shadow-sm border border-slate-200">
+          <div className="relative flex-grow">
+            <i className="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder={activeTab === 'agreements' ? 'Cari nama instansi, no. perjanjian, no. agenda, perihal...' : 'Cari nama perijinan, nomor izin, instansi penerbit...'}
+              className="w-full bg-slate-50 border border-slate-200 rounded-full py-2 pl-9 pr-9 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-400"
+            />
+            {searchTerm && (
+              <button
+                onClick={() => setSearchTerm('')}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                aria-label="Hapus pencarian"
+              >
+                <i className="fa-solid fa-circle-xmark"></i>
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="text-[10px] font-bold text-slate-400 uppercase whitespace-nowrap">Urutkan berdasarkan:</span>
+            <select
+              value={sortField}
+              onChange={(e) => setSortField(e.target.value as SortField)}
+              className="bg-slate-50 border border-slate-200 rounded-full py-2 px-3 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+            >
+              {sortOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+            <button
+              onClick={() => setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc')}
+              className="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-full py-2 px-3 text-[10px] font-bold uppercase flex items-center gap-1.5 whitespace-nowrap"
+              title="Ubah arah urutan"
+            >
+              <i className={`fa-solid ${sortOrder === 'asc' ? 'fa-arrow-up-short-wide' : 'fa-arrow-down-wide-short'}`}></i>
+              {sortOrder === 'asc' ? 'Naik' : 'Turun'}
+            </button>
+          </div>
+        </div>
+
         <div className="flex flex-wrap items-center justify-between gap-4 bg-white p-3 rounded-xl shadow-sm border border-slate-200">
           <div className="flex items-center gap-2">
             <span className="text-[10px] font-bold text-slate-400 uppercase ml-2">Filter:</span>
@@ -318,7 +362,10 @@ const App: React.FC = () => {
             </div>
           </div>
           
-          <button onClick={() => setStatusFilters(['active', 'expiring', 'expired'])} className="text-[10px] font-bold text-indigo-600 hover:underline">Tampilkan Semua Data</button>
+          <div className="flex items-center gap-4">
+            <span className="text-[10px] font-bold text-slate-400 uppercase">{filteredItems.length} data</span>
+            <button onClick={() => { setStatusFilters(['active', 'expiring', 'expired']); setSearchTerm(''); }} className="text-[10px] font-bold text-indigo-600 hover:underline">Tampilkan Semua Data</button>
+          </div>
         </div>
 
         <div className="w-full">

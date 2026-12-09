@@ -30,6 +30,17 @@ const PermitForm: React.FC<PermitFormProps> = ({ isOpen, onClose, onSubmit, init
     }
   }, [initialData]);
 
+  const addYears = (years: number) => {
+    if (!formData.issueDate) {
+      alert('Tentukan Tanggal Terbit terlebih dahulu');
+      return;
+    }
+    const [y, m, d] = formData.issueDate.split('-').map(Number);
+    // +N tahun dikurangi 1 hari (mis. 1 Jan 2024 -> 31 Des 2024)
+    const end = new Date(Date.UTC(y + years, m - 1, d - 1));
+    setFormData({ ...formData, expiryDate: end.toISOString().split('T')[0] });
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     onSubmit(formData);
@@ -103,6 +114,22 @@ const PermitForm: React.FC<PermitFormProps> = ({ isOpen, onClose, onSubmit, init
                 value={formData.expiryDate}
                 onChange={(e) => setFormData({...formData, expiryDate: e.target.value})}
               />
+            </div>
+          </div>
+
+          <div className="bg-indigo-50 p-3 rounded-xl border border-indigo-100">
+            <label className="block text-[9px] font-bold text-indigo-700 uppercase mb-2">Pilih Durasi Cepat (Otomatis):</label>
+            <div className="flex flex-wrap gap-2">
+              {[1, 2, 3, 5].map(year => (
+                <button 
+                  key={year}
+                  type="button"
+                  onClick={() => addYears(year)}
+                  className="px-3 py-1.5 bg-white border border-indigo-200 text-indigo-700 rounded-lg text-[10px] font-bold hover:bg-indigo-600 hover:text-white transition-all shadow-sm"
+                >
+                  +{year} Tahun
+                </button>
+              ))}
             </div>
           </div>
 

@@ -32,8 +32,8 @@ Tanpa ini, fitur lain tetap berjalan normal.
 
 ## Aplikasi Windows (.exe)
 Dibangun dengan Electron. Tersedia dua jenis file:
-- `Monitoring-PKS-Setup-1.0.0.exe` : installer (membuat shortcut di Desktop).
-- `Monitoring-PKS-Portable-1.0.0.exe` : langsung jalan tanpa instalasi (bisa dari flashdisk).
+- `Monitoring-PKS-Setup-1.1.0.exe` : installer (membuat shortcut di Desktop).
+- `Monitoring-PKS-Portable-1.1.0.exe` : langsung jalan tanpa instalasi (bisa dari flashdisk).
 
 Lewat GitHub: tab **Actions > Build Windows > Run workflow**, lalu unduh artifact **monitoring-pks-windows**.
 

@@ -37,11 +37,9 @@ const AgreementForm: React.FC<AgreementFormProps> = ({ isOpen, onClose, onSubmit
       alert('Tentukan Tanggal Mulai terlebih dahulu');
       return;
     }
-    const start = new Date(formData.startDate);
-    const end = new Date(start);
-    end.setFullYear(start.getFullYear() + years);
-    // Subtract 1 day to be precise (e.g., 1 Jan 2024 to 31 Dec 2024)
-    end.setDate(end.getDate() - 1);
+    const [y, m, d] = formData.startDate.split('-').map(Number);
+    // +N tahun dikurangi 1 hari (mis. 1 Jan 2024 -> 31 Des 2024)
+    const end = new Date(Date.UTC(y + years, m - 1, d - 1));
     setFormData({ ...formData, endDate: end.toISOString().split('T')[0] });
   };
 
