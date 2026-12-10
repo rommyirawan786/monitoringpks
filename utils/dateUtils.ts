@@ -1,5 +1,5 @@
 
-export const calculateStatus = (endDate: string): 'active' | 'expiring' | 'expired' => {
+export const calculateStatus = (endDate: string, thresholdDays: number = 90): 'active' | 'expiring' | 'expired' => {
   const now = new Date();
   now.setHours(0, 0, 0, 0);
   const end = new Date(endDate);
@@ -9,7 +9,7 @@ export const calculateStatus = (endDate: string): 'active' | 'expiring' | 'expir
   const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 
   if (diffDays < 0) return 'expired';
-  if (diffDays <= 90) return 'expiring'; // "Akan Habis" if <= 3 months (approx 90 days)
+  if (diffDays <= thresholdDays) return 'expiring';
   return 'active';
 };
 
@@ -31,3 +31,17 @@ export const getDaysRemaining = (endDate: string): number => {
   const diff = end.getTime() - now.getTime();
   return Math.ceil(diff / (1000 * 60 * 60 * 24));
 };
+
+
+// Kategori kerjasama (mengikuti sheet Excel monitoring)
+export const AGREEMENT_CATEGORIES = ['Faskes', 'Operasional', 'Institusi Pendidikan'];
+
+// Batas "Akan Habis" mengikuti rumus di Excel: PKS Faskes & Operasional 90 hari,
+// PKS Institusi Pendidikan dan Perijinan Sarpras 60 hari.
+export const agreementThreshold = (category?: string) => (category === 'Institusi Pendidikan' ? 60 : 90);
+export const PERMIT_THRESHOLD = 60;
+
+export const agreementStatus = (a: { endDate: string; category?: string }) =>
+  calculateStatus(a.endDate, agreementThreshold(a.category));
+export const permitStatus = (p: { expiryDate: string }) =>
+  calculateStatus(p.expiryDate, PERMIT_THRESHOLD);

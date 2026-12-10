@@ -15,7 +15,8 @@ const PermitForm: React.FC<PermitFormProps> = ({ isOpen, onClose, onSubmit, init
     permitName: '',
     issuer: '',
     issueDate: '',
-    expiryDate: ''
+    expiryDate: '',
+    notes: ''
   });
 
   useEffect(() => {
@@ -25,7 +26,8 @@ const PermitForm: React.FC<PermitFormProps> = ({ isOpen, onClose, onSubmit, init
         permitName: initialData.permitName,
         issuer: initialData.issuer,
         issueDate: initialData.issueDate,
-        expiryDate: initialData.expiryDate
+        expiryDate: initialData.expiryDate,
+        notes: initialData.notes || ''
       });
     }
   }, [initialData]);
@@ -72,8 +74,9 @@ const PermitForm: React.FC<PermitFormProps> = ({ isOpen, onClose, onSubmit, init
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div>
               <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Nomor Izin</label>
-              <input 
-                required
+              <input
+                required 
+                
                 type="text" 
                 className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none transition-all text-sm font-mono"
                 placeholder="503/123/BPPT"
@@ -115,6 +118,17 @@ const PermitForm: React.FC<PermitFormProps> = ({ isOpen, onClose, onSubmit, init
                 onChange={(e) => setFormData({...formData, expiryDate: e.target.value})}
               />
             </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Keterangan (opsional)</label>
+            <textarea
+              rows={2}
+              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none transition-all text-sm"
+              placeholder="Mis. Kondisi Baik"
+              value={formData.notes}
+              onChange={(e) => setFormData({...formData, notes: e.target.value})}
+            />
           </div>
 
           <div className="bg-indigo-50 p-3 rounded-xl border border-indigo-100">

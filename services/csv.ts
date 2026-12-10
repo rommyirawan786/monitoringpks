@@ -1,5 +1,5 @@
 import { Agreement, Permit } from '../types';
-import { calculateStatus } from '../utils/dateUtils';
+import { agreementStatus, permitStatus, AGREEMENT_CATEGORIES } from '../utils/dateUtils';
 
 export type CsvKind = 'agreements' | 'permits';
 
@@ -60,29 +60,29 @@ export function decodeCsvBytes(buf: ArrayBuffer): string {
 }
 
 // ---------- Kolom ----------
-const AGREEMENT_HEADERS = ['No Agenda', 'No Perjanjian', 'Nama Instansi', 'Perihal', 'Tanggal Terbit', 'Tanggal Habis', 'Status'];
-const PERMIT_HEADERS = ['Nomor Izin', 'Nama Perijinan', 'Instansi Penerbit', 'Perihal', 'Tanggal Terbit', 'Tanggal Habis', 'Status'];
+const AGREEMENT_HEADERS = ['No Agenda', 'No Perjanjian', 'Nama Instansi', 'Perihal', 'Kategori', 'Tanggal Terbit', 'Tanggal Habis', 'Keterangan', 'Status'];
+const PERMIT_HEADERS = ['Nomor Izin', 'Nama Perijinan', 'Instansi Penerbit', 'Perihal', 'Tanggal Terbit', 'Tanggal Habis', 'Keterangan', 'Status'];
 
 const STATUS_LABEL = { active: 'Aktif', expiring: 'Akan Habis', expired: 'Habis' } as const;
 
 export function agreementsToRows(items: Agreement[]): string[][] {
   return [
     AGREEMENT_HEADERS,
-    ...items.map(a => [a.agendaNumber, a.agreementNumber, a.partnerName, a.subject || '', a.startDate, a.endDate, STATUS_LABEL[calculateStatus(a.endDate)]]),
+    ...items.map(a => [a.agendaNumber, a.agreementNumber, a.partnerName, a.subject || '', a.category || '', a.startDate, a.endDate, a.notes || '', STATUS_LABEL[agreementStatus(a)]]),
   ];
 }
 
 export function permitsToRows(items: Permit[]): string[][] {
   return [
     PERMIT_HEADERS,
-    ...items.map(p => [p.permitNumber, p.permitName, p.issuer, p.subject || '', p.issueDate, p.expiryDate, STATUS_LABEL[calculateStatus(p.expiryDate)]]),
+    ...items.map(p => [p.permitNumber, p.permitName, p.issuer, p.subject || '', p.issueDate, p.expiryDate, p.notes || '', STATUS_LABEL[permitStatus(p)]]),
   ];
 }
 
 export function templateRows(kind: CsvKind): string[][] {
   return kind === 'agreements'
-    ? [AGREEMENT_HEADERS.slice(0, 6), ['001/PKS/2024', 'PKS/123/2024', 'PT Contoh Sehat', 'Kerjasama layanan laboratorium', '2024-01-01', '2026-12-31']]
-    : [PERMIT_HEADERS.slice(0, 6), ['503/123/BPPT', 'Izin Operasional RS', 'DPMPTSP Kebumen', '', '2023-01-10', '2028-01-09']];
+    ? [AGREEMENT_HEADERS.slice(0, 8), ['001/PKS/2024', 'PKS/123/2024', 'PT Contoh Sehat', 'Kerjasama layanan laboratorium', 'Operasional', '2024-01-01', '2026-12-31', 'Sedang proses perpanjangan']]
+    : [PERMIT_HEADERS.slice(0, 7), ['503/123/BPPT', 'Izin Operasional RS', 'DPMPTSP Kebumen', '', '2023-01-10', '2028-01-09', 'Kondisi Baik']];
 }
 
 // ---------- Tanggal ----------
@@ -138,6 +138,8 @@ const ALIASES: Record<CsvKind, Record<string, string[]>> = {
     subject: ['perihal', 'jenisperihal', 'jenis', 'subject'],
     startDate: ['tanggalterbit', 'tglterbit', 'tanggalmulai', 'tglmulai', 'mulai', 'startdate'],
     endDate: ['tanggalhabis', 'tglhabis', 'tanggalberakhir', 'tglberakhir', 'berakhir', 'habis', 'enddate'],
+    category: ['kategori', 'category', 'jenisperjanjian'],
+    notes: ['keterangan', 'catatan', 'notes'],
   },
   permits: {
     permitNumber: ['nomorizin', 'noizin', 'nomor', 'nomorperijinan', 'noperijinan'],
@@ -146,6 +148,7 @@ const ALIASES: Record<CsvKind, Record<string, string[]>> = {
     subject: ['perihal', 'subject'],
     issueDate: ['tanggalterbit', 'tglterbit', 'terbit', 'issuedate'],
     expiryDate: ['tanggalhabis', 'tglhabis', 'tanggalberakhir', 'tglberakhir', 'berakhir', 'habis', 'expirydate'],
+    notes: ['keterangan', 'catatan', 'notes'],
   },
 };
 
@@ -153,6 +156,15 @@ export interface CsvImportResult<T> {
   items: T[];
   errors: string[];   // pesan per baris yang tidak valid
   totalRows: number;
+}
+
+function normCategory(v: string): string {
+  const k = v.toLowerCase().replace(/[^a-z]/g, '');
+  if (!k) return '';
+  if (k.includes('faskes') || k.includes('fasilitas')) return 'Faskes';
+  if (k.includes('operasional')) return 'Operasional';
+  if (k.includes('pendidikan') || k.includes('institusi')) return 'Institusi Pendidikan';
+  return AGREEMENT_CATEGORIES.find(c => c.toLowerCase() === v.trim().toLowerCase()) || v.trim();
 }
 
 const newId = () => Math.random().toString(36).substr(2, 9);
@@ -190,9 +202,11 @@ export function importRows(kind: CsvKind, rows: string[][]): CsvImportResult<Agr
       if (!partnerName) return errors.push(`Baris ${line}: Nama Instansi kosong`), undefined;
       if (!startDate) return errors.push(`Baris ${line}: Tanggal Terbit tidak valid ("${get(r, 'startDate')}")`), undefined;
       if (!endDate) return errors.push(`Baris ${line}: Tanggal Habis tidak valid ("${get(r, 'endDate')}")`), undefined;
+      const category = normCategory(get(r, 'category'));
       items.push({
         id: newId(), agendaNumber: get(r, 'agendaNumber'), agreementNumber: get(r, 'agreementNumber'),
-        partnerName, subject: get(r, 'subject'), startDate, endDate, status: calculateStatus(endDate),
+        partnerName, subject: get(r, 'subject'), startDate, endDate, category, notes: get(r, 'notes'),
+        status: agreementStatus({ endDate, category }),
       } as Agreement);
     } else {
       const permitName = get(r, 'permitName');
@@ -203,7 +217,8 @@ export function importRows(kind: CsvKind, rows: string[][]): CsvImportResult<Agr
       if (!expiryDate) return errors.push(`Baris ${line}: Tanggal Habis tidak valid ("${get(r, 'expiryDate')}")`), undefined;
       items.push({
         id: newId(), permitNumber: get(r, 'permitNumber'), permitName, issuer: get(r, 'issuer'),
-        subject: get(r, 'subject'), issueDate, expiryDate, status: calculateStatus(expiryDate),
+        subject: get(r, 'subject'), issueDate, expiryDate, notes: get(r, 'notes'),
+        status: permitStatus({ expiryDate }),
       } as Permit);
     }
   });
@@ -214,7 +229,7 @@ export function importRows(kind: CsvKind, rows: string[][]): CsvImportResult<Agr
 // Kunci untuk mendeteksi data ganda saat mode "Tambahkan"
 export function dupKey(kind: CsvKind, item: Agreement | Permit): string {
   const k = kind === 'agreements'
-    ? (() => { const a = item as Agreement; return [a.agreementNumber, a.partnerName, a.startDate, a.endDate]; })()
-    : (() => { const p = item as Permit; return [p.permitNumber, p.permitName, p.issueDate, p.expiryDate]; })();
+    ? (() => { const a = item as Agreement; return [a.agreementNumber, a.partnerName, a.subject, a.startDate, a.endDate]; })()
+    : (() => { const p = item as Permit; return [p.permitNumber, p.issuer, p.permitName, p.issueDate, p.expiryDate]; })();
   return k.map(x => (x || '').trim().toLowerCase()).join('|');
 }

@@ -1,4 +1,4 @@
-# Monitoring PKS RS (Android)(Windows)
+# Monitoring PKS RS PKU Muhammadiyah Gombong (Android)
 
 Aplikasi Android (Capacitor + React). Data tersimpan di penyimpanan HP dan bisa dipakai tanpa internet.
 
@@ -28,6 +28,12 @@ Di bagian bawah halaman, bar **CSV Kerjasama / CSV Perijinan** (mengikuti tab ya
 - **Template CSV**: contoh file dengan judul kolom yang benar.
 Format tanggal yang dikenali: `2024-01-31`, `31/01/2024`, `31-01-2024`, `31 Januari 2024`. Kolom Status diabaikan saat impor (dihitung otomatis).
 
+## Pemadanan dengan Excel monitoring
+- Tab Kerjasama punya **Kategori** (Faskes / Operasional / Institusi Pendidikan) dan **Keterangan**; tab Perijinan punya **Keterangan**.
+- No. Agenda, No. Perjanjian, dan Nomor Izin **wajib** saat tambah/edit data. Data hasil impor dari Excel yang belum punya nomor ditandai "belum diisi" (kuning) dan wajib dilengkapi saat diedit.
+- Batas status "Akan Habis" mengikuti rumus Excel: PKS Faskes & Operasional 90 hari, PKS Institusi Pendidikan & Perijinan 60 hari.
+- Impor data awal: tab Kerjasama > Impor CSV > `kerjasama-siap-impor.csv`; tab Perijinan > Impor CSV > `perijinan-siap-impor.csv`.
+
 ## Penyimpanan data
 - Data kerjasama & perijinan disimpan permanen di HP (Capacitor Preferences).
 - Menu bawah halaman: **Cadangkan Data** (simpan file .json, kirim ke WhatsApp/Drive) dan **Pulihkan Data**.
@@ -39,8 +45,8 @@ Tanpa ini, fitur lain tetap berjalan normal.
 
 ## Aplikasi Windows (.exe)
 Dibangun dengan Electron. Tersedia dua jenis file:
-- `Monitoring-PKS-Setup-1.2.0.exe` : installer (membuat shortcut di Desktop).
-- `Monitoring-PKS-Portable-1.2.0.exe` : langsung jalan tanpa instalasi (bisa dari flashdisk).
+- `Monitoring-PKS-Setup-1.3.1.exe` : installer (membuat shortcut di Desktop).
+- `Monitoring-PKS-Portable-1.3.1.exe` : langsung jalan tanpa instalasi (bisa dari flashdisk).
 
 Lewat GitHub: tab **Actions > Build Windows > Run workflow**, lalu unduh artifact **monitoring-pks-windows**.
 

@@ -7,6 +7,8 @@ export interface Agreement {
   partnerName: string;
   startDate: string;
   endDate: string;
+  category?: string;   // Faskes / Operasional / Institusi Pendidikan
+  notes?: string;      // Keterangan
   status: 'active' | 'expiring' | 'expired';
 }
 
@@ -18,6 +20,7 @@ export interface Permit {
   issuer: string;
   issueDate: string;
   expiryDate: string;
+  notes?: string;      // Keterangan
   status: 'active' | 'expiring' | 'expired';
 }
 

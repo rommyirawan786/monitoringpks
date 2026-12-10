@@ -1,7 +1,7 @@
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Agreement, Permit, SortField, SortOrder, AIAnalysisResult, AppTab } from './types';
-import { calculateStatus } from './utils/dateUtils';
+import { agreementStatus, permitStatus, AGREEMENT_CATEGORIES } from './utils/dateUtils';
 import { analyzeAgreements, isAiAvailable } from './services/geminiService';
 import { loadAgreements, loadPermits, saveAgreements, savePermits, clearAll, exportBackup, parseBackup, saveTextFile } from './services/storage';
 import { parseCSV, toCSV, decodeCsvBytes, agreementsToRows, permitsToRows, templateRows, importRows, dupKey, CsvKind } from './services/csv';
@@ -61,6 +61,7 @@ const App: React.FC = () => {
   const [agreements, setAgreements] = useState<Agreement[]>([]);
   const [permits, setPermits] = useState<Permit[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
+  const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [aiMessage, setAiMessage] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const csvInputRef = useRef<HTMLInputElement>(null);
@@ -75,8 +76,8 @@ const App: React.FC = () => {
       const a = savedA ?? SAMPLE_AGREEMENTS.map((x, idx) => ({ ...x, id: `sample-${idx}`, status: 'active' as const }));
       const p = savedP ?? SAMPLE_PERMITS.map(x => ({ ...x }));
       // hitung ulang status karena tanggal berjalan terus sejak data disimpan
-      setAgreements(a.map(x => ({ ...x, status: calculateStatus(x.endDate) })));
-      setPermits(p.map(x => ({ ...x, status: calculateStatus(x.expiryDate) })));
+      setAgreements(a.map(x => ({ ...x, status: agreementStatus(x) })));
+      setPermits(p.map(x => ({ ...x, status: permitStatus(x) })));
       setIsLoaded(true);
     })();
   }, []);
@@ -104,7 +105,7 @@ const App: React.FC = () => {
   }, [activeTab]);
 
   const handleAddOrEditAgreement = (data: Omit<Agreement, 'id' | 'status'>) => {
-    const status = calculateStatus(data.endDate);
+    const status = agreementStatus(data);
     if (editingItem && activeTab === 'agreements') {
       setAgreements(prev => prev.map(a => a.id === editingItem.id ? { ...data, id: a.id, status } : a));
     } else {
@@ -120,7 +121,7 @@ const App: React.FC = () => {
   };
 
   const handleAddOrEditPermit = (data: Omit<Permit, 'id' | 'status'>) => {
-    const status = calculateStatus(data.expiryDate);
+    const status = permitStatus(data);
     if (editingItem && activeTab === 'permits') {
       setPermits(prev => prev.map(p => p.id === editingItem.id ? { ...data, id: p.id, status } : p));
     } else {
@@ -246,19 +247,21 @@ const App: React.FC = () => {
     return items
       .filter(item => {
         const searchStr = activeTab === 'agreements' 
-          ? `${(item as Agreement).partnerName} ${(item as Agreement).agreementNumber} ${(item as Agreement).agendaNumber} ${(item as Agreement).subject}`
-          : `${(item as Permit).permitName} ${(item as Permit).permitNumber} ${(item as Permit).issuer} ${(item as Permit).subject}`;
+          ? `${(item as Agreement).partnerName} ${(item as Agreement).agreementNumber} ${(item as Agreement).agendaNumber} ${(item as Agreement).subject} ${(item as Agreement).category || ''} ${(item as Agreement).notes || ''}`
+          : `${(item as Permit).permitName} ${(item as Permit).permitNumber} ${(item as Permit).issuer} ${(item as Permit).subject} ${(item as Permit).notes || ''}`;
         
         const matchesSearch = searchStr.toLowerCase().includes(searchTerm.toLowerCase());
         const matchesStatus = statusFilters.includes(item.status);
         
-        return matchesSearch && matchesStatus;
+        const matchesCategory = activeTab !== 'agreements' || categoryFilter === 'all' || (item as Agreement).category === categoryFilter;
+
+        return matchesSearch && matchesStatus && matchesCategory;
       })
       .sort((a: any, b: any) => {
         const cmp = String(a[sortField] ?? '').localeCompare(String(b[sortField] ?? ''), 'id', { numeric: true, sensitivity: 'base' });
         return sortOrder === 'asc' ? cmp : -cmp;
       });
-  }, [agreements, permits, activeTab, searchTerm, sortField, sortOrder, statusFilters]);
+  }, [agreements, permits, activeTab, searchTerm, sortField, sortOrder, statusFilters, categoryFilter]);
 
   return (
     <div className="min-h-screen pb-10 bg-slate-50">
@@ -382,6 +385,20 @@ const App: React.FC = () => {
             )}
           </div>
 
+          {activeTab === 'agreements' && (
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="text-[10px] font-bold text-slate-400 uppercase whitespace-nowrap">Kategori:</span>
+              <select
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+                className="bg-slate-50 border border-slate-200 rounded-full py-2 px-3 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+              >
+                <option value="all">Semua</option>
+                {AGREEMENT_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </div>
+          )}
+
           <div className="flex items-center gap-2 shrink-0">
             <span className="text-[10px] font-bold text-slate-400 uppercase whitespace-nowrap">Urutkan berdasarkan:</span>
             <select
@@ -429,7 +446,7 @@ const App: React.FC = () => {
           
           <div className="flex items-center gap-4">
             <span className="text-[10px] font-bold text-slate-400 uppercase">{filteredItems.length} data</span>
-            <button onClick={() => { setStatusFilters(['active', 'expiring', 'expired']); setSearchTerm(''); }} className="text-[10px] font-bold text-indigo-600 hover:underline">Tampilkan Semua Data</button>
+            <button onClick={() => { setStatusFilters(['active', 'expiring', 'expired']); setSearchTerm(''); setCategoryFilter('all'); }} className="text-[10px] font-bold text-indigo-600 hover:underline">Tampilkan Semua Data</button>
           </div>
         </div>
 
@@ -518,8 +535,8 @@ const App: React.FC = () => {
               try {
                 const backup = parseBackup(await file.text());
                 if (!window.confirm(`Pulihkan ${backup.agreements.length} kerjasama dan ${backup.permits.length} perijinan? Data saat ini akan diganti.`)) return;
-                setAgreements(backup.agreements.map(x => ({ ...x, status: calculateStatus(x.endDate) })));
-                setPermits(backup.permits.map(x => ({ ...x, status: calculateStatus(x.expiryDate) })));
+                setAgreements(backup.agreements.map(x => ({ ...x, status: agreementStatus(x) })));
+                setPermits(backup.permits.map(x => ({ ...x, status: permitStatus(x) })));
               } catch (err) {
                 alert('File cadangan tidak valid.');
               }

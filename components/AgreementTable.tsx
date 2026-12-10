@@ -17,7 +17,7 @@ const AgreementTable: React.FC<AgreementTableProps> = ({
 }) => {
   return (
     <div className="bg-white rounded-xl shadow-sm border border-slate-300 overflow-x-auto w-full">
-      <table className="w-full min-w-[860px] text-center border-collapse text-[11px] table-auto">
+      <table className="w-full min-w-[1000px] text-center border-collapse text-[11px] table-auto">
         <thead>
           <tr className="bg-slate-100 border-b border-slate-300">
             <th className="px-1 py-2 border-r border-slate-300 font-bold text-slate-700 w-8">No</th>
@@ -29,13 +29,14 @@ const AgreementTable: React.FC<AgreementTableProps> = ({
             <th className="px-2 py-2 border-r border-slate-300 font-bold text-slate-700 whitespace-nowrap">Tgl Habis</th>
             <th className="px-2 py-2 border-r border-slate-300 font-bold text-slate-700 w-24">Status</th>
             <th className="px-2 py-2 border-r border-slate-300 font-bold text-slate-700 w-12">Sisa</th>
+            <th className="px-3 py-2 border-r border-slate-300 font-bold text-slate-700 text-left">Keterangan</th>
             <th className="px-2 py-2 font-bold text-slate-700 w-12">Aksi</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-200">
           {agreements.length === 0 ? (
             <tr>
-              <td colSpan={10} className="px-6 py-10 text-slate-400 italic">Tidak ada data</td>
+              <td colSpan={11} className="px-6 py-10 text-slate-400 italic">Tidak ada data</td>
             </tr>
           ) : (
             agreements.map((a, index) => {
@@ -54,10 +55,13 @@ const AgreementTable: React.FC<AgreementTableProps> = ({
               return (
                 <tr key={a.id} className="hover:bg-slate-50 transition-colors">
                   <td className="px-1 py-2 border-r border-slate-200 text-slate-400">{index + 1}</td>
-                  <td className="px-2 py-2 border-r border-slate-200 font-medium text-slate-500 whitespace-nowrap">{a.agendaNumber}</td>
-                  <td className="px-2 py-2 border-r border-slate-200 font-mono text-slate-500 whitespace-nowrap">{a.agreementNumber}</td>
+                  <td className="px-2 py-2 border-r border-slate-200 font-medium text-slate-500 whitespace-nowrap">{a.agendaNumber || <span className="text-[9px] italic font-semibold text-amber-600">belum diisi</span>}</td>
+                  <td className="px-2 py-2 border-r border-slate-200 font-mono text-slate-500 whitespace-nowrap">{a.agreementNumber || <span className="text-[9px] italic font-semibold text-amber-600">belum diisi</span>}</td>
                   <td className="px-3 py-2 border-r border-slate-200 text-left font-bold text-slate-800 uppercase leading-tight whitespace-normal max-w-[200px]">
                     {a.partnerName}
+                    {a.category && (
+                      <span className="block mt-0.5 text-[9px] font-semibold normal-case text-indigo-500">{a.category}</span>
+                    )}
                   </td>
                   <td className="px-3 py-2 border-r border-slate-200 text-left text-slate-600 whitespace-normal leading-tight">
                     {a.subject}
@@ -69,6 +73,9 @@ const AgreementTable: React.FC<AgreementTableProps> = ({
                   </td>
                   <td className={`px-2 py-2 border-r border-slate-200 font-bold text-center ${daysLeft < 0 ? 'text-red-600' : daysLeft <= 90 ? 'text-amber-600' : 'text-slate-700'}`}>
                     {daysLeft}
+                  </td>
+                  <td className="px-3 py-2 border-r border-slate-200 text-left text-slate-500 whitespace-normal leading-tight max-w-[220px]">
+                    {a.notes}
                   </td>
                   <td className="px-2 py-2">
                     <div className="flex justify-center gap-3">

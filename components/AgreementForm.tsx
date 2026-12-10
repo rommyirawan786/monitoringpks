@@ -16,7 +16,9 @@ const AgreementForm: React.FC<AgreementFormProps> = ({ isOpen, onClose, onSubmit
     subject: '',
     partnerName: '',
     startDate: '',
-    endDate: ''
+    endDate: '',
+    category: 'Faskes',
+    notes: ''
   });
 
   useEffect(() => {
@@ -27,7 +29,9 @@ const AgreementForm: React.FC<AgreementFormProps> = ({ isOpen, onClose, onSubmit
         subject: initialData.subject || '',
         partnerName: initialData.partnerName,
         startDate: initialData.startDate,
-        endDate: initialData.endDate
+        endDate: initialData.endDate,
+        category: initialData.category || 'Faskes',
+        notes: initialData.notes || ''
       });
     }
   }, [initialData]);
@@ -97,6 +101,17 @@ const AgreementForm: React.FC<AgreementFormProps> = ({ isOpen, onClose, onSubmit
           </div>
 
           <div>
+            <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Kategori</label>
+            <select
+              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none transition-all text-sm bg-white"
+              value={formData.category}
+              onChange={(e) => setFormData({...formData, category: e.target.value})}
+            >
+              {['Faskes', 'Operasional', 'Institusi Pendidikan'].map(c => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </div>
+
+          <div>
             <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Jenis Perizinan / Perihal</label>
             <input 
               required
@@ -129,6 +144,17 @@ const AgreementForm: React.FC<AgreementFormProps> = ({ isOpen, onClose, onSubmit
                 onChange={(e) => setFormData({...formData, endDate: e.target.value})}
               />
             </div>
+          </div>
+
+          <div>
+            <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Keterangan (opsional)</label>
+            <textarea
+              rows={2}
+              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none transition-all text-sm"
+              placeholder="Mis. Sedang dalam proses perpanjangan"
+              value={formData.notes}
+              onChange={(e) => setFormData({...formData, notes: e.target.value})}
+            />
           </div>
 
           <div className="bg-indigo-50 p-3 rounded-xl border border-indigo-100">
