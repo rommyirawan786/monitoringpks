@@ -30,6 +30,10 @@ export const saveAgreements = (data: Agreement[]) =>
 export const savePermits = (data: Permit[]) =>
   Preferences.set({ key: KEY_PERMITS, value: JSON.stringify(data) });
 
+export const getLastSeenVersion = async (): Promise<string | null> =>
+  (await Preferences.get({ key: 'lastSeenVersion' })).value;
+export const setLastSeenVersion = (v: string) => Preferences.set({ key: 'lastSeenVersion', value: v });
+
 export const clearAll = async () => {
   await Preferences.remove({ key: KEY_AGREEMENTS });
   await Preferences.remove({ key: KEY_PERMITS });
