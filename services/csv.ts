@@ -89,7 +89,7 @@ export function templateRows(kind: CsvKind): string[][] {
 const MONTHS: Record<string, number> = {
   januari: 1, jan: 1, februari: 2, feb: 2, maret: 3, mar: 3, april: 4, apr: 4, mei: 5,
   juni: 6, jun: 6, juli: 7, jul: 7, agustus: 8, agu: 8, agt: 8, aug: 8, september: 9, sep: 9, sept: 9,
-  oktober: 10, okt: 10, oct: 10, november: 11, nov: 11, nop: 11, desember: 12, des: 12, dec: 12,
+  oktober: 10, okt: 10, oct: 10, november: 11, novermber: 11, nopember: 11, nov: 11, nop: 11, desember: 12, des: 12, dec: 12,
 };
 
 function buildISO(y: number, m: number, d: number): string | null {
@@ -135,15 +135,16 @@ const ALIASES: Record<CsvKind, Record<string, string[]>> = {
     agendaNumber: ['noagenda', 'nomoragenda', 'agenda'],
     agreementNumber: ['noperjanjian', 'nomorperjanjian', 'nopks', 'nomorpks', 'perjanjian'],
     partnerName: ['namainstansi', 'instansi', 'mitra', 'namamitra', 'partner', 'partnername'],
-    subject: ['perihal', 'jenisperihal', 'jenis', 'subject'],
+    subject: ['perihal', 'jenisperihal', 'jenis', 'subject', 'jenisperizinanperjanjian', 'jenisperizinan'],
     startDate: ['tanggalterbit', 'tglterbit', 'tanggalmulai', 'tglmulai', 'mulai', 'startdate'],
     endDate: ['tanggalhabis', 'tglhabis', 'tanggalberakhir', 'tglberakhir', 'berakhir', 'habis', 'enddate'],
-    category: ['kategori', 'category', 'jenisperjanjian'],
+    category: ['kategori', 'category'],
     notes: ['keterangan', 'catatan', 'notes'],
+    extension: ['perpanjangan'],
   },
   permits: {
     permitNumber: ['nomorizin', 'noizin', 'nomor', 'nomorperijinan', 'noperijinan'],
-    permitName: ['namaperijinan', 'namaizin', 'jenisperijinan', 'perijinan', 'izin'],
+    permitName: ['namaperijinan', 'namaperizinan', 'namaizin', 'jenisperijinan', 'jenisperizinan', 'jenisperizinanperjanjian', 'perijinan', 'perizinan', 'izin'],
     issuer: ['instansipenerbit', 'penerbit', 'instansi', 'namainstansi'],
     subject: ['perihal', 'subject'],
     issueDate: ['tanggalterbit', 'tglterbit', 'terbit', 'issuedate'],
@@ -169,7 +170,13 @@ function normCategory(v: string): string {
 
 const newId = () => Math.random().toString(36).substr(2, 9);
 
-export function importRows(kind: CsvKind, rows: string[][]): CsvImportResult<Agreement | Permit> {
+export interface ImportOptions {
+  headerRow?: number;        // nomor baris (1-based) tempat judul kolom berada, default 1
+  defaultCategory?: string;  // kategori bila kolom Kategori tidak ada (mis. dari nama sheet)
+}
+
+export function importRows(kind: CsvKind, rows: string[][], opts: ImportOptions = {}): CsvImportResult<Agreement | Permit> {
+  const headerRow = opts.headerRow ?? 1;
   if (rows.length < 2) throw new Error('File CSV kosong atau hanya berisi judul kolom.');
 
   const header = rows[0].map(norm);
@@ -189,12 +196,18 @@ export function importRows(kind: CsvKind, rows: string[][]): CsvImportResult<Agr
     throw new Error(`Kolom wajib tidak ditemukan: ${missing.map(f => labels[f]).join(', ')}. Pastikan file untuk tab yang benar (Kerjasama / Perijinan).`);
   }
 
-  const get = (r: string[], f: string) => (map[f] !== undefined ? (r[map[f]] ?? '').trim() : '');
+  const get = (r: string[], f: string) => (map[f] !== undefined ? (r[map[f]] ?? '').replace(/\s*[\r\n]+\s*/g, ' / ').trim() : '');
   const items: (Agreement | Permit)[] = [];
   const errors: string[] = [];
 
   rows.slice(1).forEach((r, i) => {
-    const line = i + 2; // nomor baris di Excel
+    const line = headerRow + 1 + i; // nomor baris di Excel
+    // lewati baris kosong / judul bagian (mis. "SARPRAS") yang tidak punya nama, tanggal, maupun jenis
+    const nameKey = kind === 'agreements' ? 'partnerName' : 'permitName';
+    const sKey = kind === 'agreements' ? 'startDate' : 'issueDate';
+    const eKey = kind === 'agreements' ? 'endDate' : 'expiryDate';
+    const nameKey2 = kind === 'agreements' ? 'partnerName' : 'issuer';
+    if (!get(r, nameKey) && !get(r, nameKey2) && !get(r, sKey) && !get(r, eKey) && !get(r, 'subject')) return;
     if (kind === 'agreements') {
       const partnerName = get(r, 'partnerName');
       const startDate = parseDateLoose(get(r, 'startDate'));
@@ -202,10 +215,12 @@ export function importRows(kind: CsvKind, rows: string[][]): CsvImportResult<Agr
       if (!partnerName) return errors.push(`Baris ${line}: Nama Instansi kosong`), undefined;
       if (!startDate) return errors.push(`Baris ${line}: Tanggal Terbit tidak valid ("${get(r, 'startDate')}")`), undefined;
       if (!endDate) return errors.push(`Baris ${line}: Tanggal Habis tidak valid ("${get(r, 'endDate')}")`), undefined;
-      const category = normCategory(get(r, 'category'));
+      const category = normCategory(get(r, 'category')) || opts.defaultCategory || '';
+      const ext = get(r, 'extension');
+      const notes = [get(r, 'notes'), ext ? `Perpanjangan: ${ext}` : ''].filter(Boolean).join(' | ');
       items.push({
         id: newId(), agendaNumber: get(r, 'agendaNumber'), agreementNumber: get(r, 'agreementNumber'),
-        partnerName, subject: get(r, 'subject'), startDate, endDate, category, notes: get(r, 'notes'),
+        partnerName, subject: get(r, 'subject'), startDate, endDate, category, notes,
         status: agreementStatus({ endDate, category }),
       } as Agreement);
     } else {
@@ -232,4 +247,69 @@ export function dupKey(kind: CsvKind, item: Agreement | Permit): string {
     ? (() => { const a = item as Agreement; return [a.agreementNumber, a.partnerName, a.subject, a.startDate, a.endDate]; })()
     : (() => { const p = item as Permit; return [p.permitNumber, p.issuer, p.permitName, p.issueDate, p.expiryDate]; })();
   return k.map(x => (x || '').trim().toLowerCase()).join('|');
+}
+
+
+// ---------- Deteksi struktur sheet Excel ----------
+const REQUIRED_FIELDS: Record<CsvKind, string[]> = {
+  agreements: ['partnerName', 'startDate', 'endDate'],
+  permits: ['permitName', 'issueDate', 'expiryDate'],
+};
+
+// Cari baris judul kolom di beberapa baris teratas (judul dokumen sering ada di atasnya)
+export function detectHeaderRow(kind: CsvKind, rows: string[][]): number {
+  for (let i = 0; i < Math.min(rows.length, 15); i++) {
+    const header = rows[i].map(norm);
+    const hits = REQUIRED_FIELDS[kind].filter(f => header.some(h => ALIASES[kind][f].includes(h))).length;
+    if (hits === REQUIRED_FIELDS[kind].length) return i;
+  }
+  return -1;
+}
+
+export interface SheetGuess { kind: CsvKind | null; category: string; reason?: string }
+
+export function classifySheet(name: string, firstRows: string[][]): SheetGuess {
+  const n = name.trim();
+  if (/\b(asuransi|sip|str|spk|rkk|pegawai)\b/i.test(n)) {
+    return { kind: null, category: '', reason: 'Bukan data kerjasama/perijinan (dilewati)' };
+  }
+  if (/(perijinan|perizinan|sarpras)/i.test(n) && !/pks/i.test(n)) return { kind: 'permits', category: '' };
+  if (/(pks|kerjasama|mou|perjanjian)/i.test(n)) {
+    let category = '';
+    if (/faskes/i.test(n)) category = 'Faskes';
+    else if (/operasional/i.test(n)) category = 'Operasional';
+    else if (/(pendid|institusi)/i.test(n)) category = 'Institusi Pendidikan';
+    return { kind: 'agreements', category };
+  }
+  // nama sheet tidak dikenal: tebak dari judul kolom
+  const flat = firstRows.slice(0, 15).flat().map(norm);
+  if (flat.includes('nomorizin') || flat.includes('instansipenerbit')) return { kind: 'permits', category: '' };
+  if (flat.includes('noperjanjian') || flat.includes('nomorperjanjian') || flat.includes('kategori')) return { kind: 'agreements', category: '' };
+  return { kind: null, category: '', reason: 'Nama sheet tidak dikenali (dilewati)' };
+}
+
+export interface SheetImport {
+  sheetName: string;
+  kind: CsvKind | null;
+  category: string;
+  items: (Agreement | Permit)[];
+  errors: string[];
+  skipReason?: string;
+}
+
+// Murni (tanpa library): matriks teks satu sheet -> hasil impor
+export function analyzeSheet(sheetName: string, rows: string[][]): SheetImport {
+  const guess = classifySheet(sheetName, rows);
+  const base: SheetImport = { sheetName, kind: guess.kind, category: guess.category, items: [], errors: [] };
+  if (!guess.kind) return { ...base, skipReason: guess.reason };
+  const h = detectHeaderRow(guess.kind, rows);
+  if (h < 0) {
+    return { ...base, kind: null, skipReason: 'Judul kolom wajib tidak ditemukan (dilewati)' };
+  }
+  try {
+    const res = importRows(guess.kind, rows.slice(h), { headerRow: h + 1, defaultCategory: guess.category });
+    return { ...base, items: res.items, errors: res.errors };
+  } catch (e: any) {
+    return { ...base, kind: null, skipReason: e?.message || 'Sheet tidak dapat dibaca (dilewati)' };
+  }
 }

@@ -3,8 +3,10 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Agreement, Permit, SortField, SortOrder, AIAnalysisResult, AppTab } from './types';
 import { agreementStatus, permitStatus, AGREEMENT_CATEGORIES } from './utils/dateUtils';
 import { analyzeAgreements, isAiAvailable } from './services/geminiService';
-import { loadAgreements, loadPermits, saveAgreements, savePermits, clearAll, exportBackup, parseBackup, saveTextFile } from './services/storage';
-import { parseCSV, toCSV, decodeCsvBytes, agreementsToRows, permitsToRows, templateRows, importRows, dupKey, CsvKind } from './services/csv';
+import { loadAgreements, loadPermits, saveAgreements, savePermits, clearAll, exportBackup, parseBackup, saveTextFile, saveBinaryFile } from './services/storage';
+import { buildXlsx, readXlsx } from './services/xlsx';
+import ImportXlsxDialog, { SheetStat } from './components/ImportXlsxDialog';
+import { parseCSV, toCSV, decodeCsvBytes, agreementsToRows, permitsToRows, templateRows, importRows, dupKey, CsvKind, SheetImport } from './services/csv';
 import ImportCsvDialog from './components/ImportCsvDialog';
 import AgreementForm from './components/AgreementForm';
 import PermitForm from './components/PermitForm';
@@ -65,6 +67,9 @@ const App: React.FC = () => {
   const [aiMessage, setAiMessage] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const csvInputRef = useRef<HTMLInputElement>(null);
+  const xlsxInputRef = useRef<HTMLInputElement>(null);
+  const [xlsxBusy, setXlsxBusy] = useState(false);
+  const [xlsxImport, setXlsxImport] = useState<null | { fileName: string; sheets: SheetImport[]; stats: SheetStat[] }>(null);
   const [csvImport, setCsvImport] = useState<null | {
     kind: CsvKind; fileName: string; items: (Agreement | Permit)[]; errors: string[]; duplicateCount: number;
   }>(null);
@@ -166,6 +171,66 @@ const App: React.FC = () => {
         ? prev.filter(s => s !== status) 
         : [...prev, status]
     );
+  };
+
+  const handleExportXlsx = async () => {
+    try {
+      setXlsxBusy(true);
+      const data = await buildXlsx(agreements, permits);
+      await saveBinaryFile(
+        `monitoring-pks-${new Date().toISOString().slice(0, 10)}.xlsx`,
+        data,
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      );
+    } catch (e) {
+      alert('Gagal mengekspor Excel.');
+    } finally {
+      setXlsxBusy(false);
+    }
+  };
+
+  const handleXlsxFile = async (file: File) => {
+    try {
+      setXlsxBusy(true);
+      const sheets = await readXlsx(await file.arrayBuffer());
+      const existing: Record<string, Set<string>> = {
+        agreements: new Set(agreements.map(i => dupKey('agreements', i))),
+        permits: new Set(permits.map(i => dupKey('permits', i))),
+      };
+      const seen: Record<string, Set<string>> = { agreements: new Set(), permits: new Set() };
+      const stats: SheetStat[] = sheets.map(sh => {
+        let newCount = 0, dupCount = 0;
+        if (sh.kind) {
+          for (const it of sh.items) {
+            const k = dupKey(sh.kind, it);
+            if (existing[sh.kind].has(k) || seen[sh.kind].has(k)) dupCount++; else newCount++;
+            seen[sh.kind].add(k);
+          }
+        }
+        return { newCount, dupCount };
+      });
+      setXlsxImport({ fileName: file.name, sheets, stats });
+    } catch (err) {
+      alert('File Excel tidak dapat dibaca. Pastikan formatnya .xlsx (bukan .xls lama).');
+    } finally {
+      setXlsxBusy(false);
+    }
+  };
+
+  const applyXlsxImport = (selected: number[], mode: 'append' | 'replace') => {
+    if (!xlsxImport) return;
+    const picked = selected.map(i => xlsxImport.sheets[i]);
+    const collect = (kind: CsvKind) => picked.filter(sh => sh.kind === kind).flatMap(sh => sh.items);
+    const merge = <T extends Agreement | Permit>(kind: CsvKind, prev: T[], incoming: T[]): T[] => {
+      const keys = new Set<string>(mode === 'replace' ? [] : prev.map(i => dupKey(kind, i)));
+      const add = incoming.filter(i => { const k = dupKey(kind, i); if (keys.has(k)) return false; keys.add(k); return true; });
+      return mode === 'replace' ? add : [...prev, ...add];
+    };
+    const inA = collect('agreements') as Agreement[];
+    const inP = collect('permits') as Permit[];
+    if (picked.some(sh => sh.kind === 'agreements')) setAgreements(prev => merge('agreements', prev, inA));
+    if (picked.some(sh => sh.kind === 'permits')) setPermits(prev => merge('permits', prev, inP));
+    setXlsxImport(null);
   };
 
   const csvKind: CsvKind = activeTab === 'agreements' ? 'agreements' : 'permits';
@@ -479,6 +544,30 @@ const App: React.FC = () => {
         </div>
         
         <div className="bg-white p-3 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
+          <span className="text-[10px] font-bold text-slate-400 uppercase">Excel (semua data):</span>
+          <button onClick={handleExportXlsx} disabled={xlsxBusy} className="text-[10px] font-bold text-emerald-700 hover:text-emerald-900 disabled:opacity-40 uppercase tracking-widest flex items-center gap-2">
+            <i className="fa-solid fa-file-excel"></i>
+            Ekspor Excel
+          </button>
+          <button onClick={() => xlsxInputRef.current?.click()} disabled={xlsxBusy} className="text-[10px] font-bold text-emerald-700 hover:text-emerald-900 disabled:opacity-40 uppercase tracking-widest flex items-center gap-2">
+            <i className="fa-solid fa-file-arrow-up"></i>
+            Impor Excel
+          </button>
+          {xlsxBusy && <span className="text-[10px] text-slate-400 italic">memproses...</span>}
+          <input
+            ref={xlsxInputRef}
+            type="file"
+            accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            className="hidden"
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (file) await handleXlsxFile(file);
+            }}
+          />
+        </div>
+
+        <div className="bg-white p-3 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
           <span className="text-[10px] font-bold text-slate-400 uppercase">CSV {tabLabel}:</span>
           <button onClick={handleExportCsv} className="text-[10px] font-bold text-emerald-600 hover:text-emerald-800 uppercase tracking-widest flex items-center gap-2">
             <i className="fa-solid fa-file-csv"></i>
@@ -557,6 +646,15 @@ const App: React.FC = () => {
           </button>
         </div>
       </main>
+      {xlsxImport && (
+        <ImportXlsxDialog
+          fileName={xlsxImport.fileName}
+          sheets={xlsxImport.sheets}
+          stats={xlsxImport.stats}
+          onConfirm={applyXlsxImport}
+          onClose={() => setXlsxImport(null)}
+        />
+      )}
       {csvImport && (
         <ImportCsvDialog
           tabLabel={csvImport.kind === 'agreements' ? 'Kerjasama' : 'Perijinan'}

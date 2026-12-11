@@ -67,6 +67,26 @@ export async function saveTextFile(name: string, content: string, mime: string) 
   }
 }
 
+// Simpan file biner (mis. .xlsx): Android -> lembar "Bagikan", Windows/browser -> diunduh.
+export async function saveBinaryFile(name: string, data: Uint8Array, mime: string) {
+  if (Capacitor.isNativePlatform()) {
+    let bin = '';
+    const chunk = 0x8000;
+    for (let i = 0; i < data.length; i += chunk) {
+      bin += String.fromCharCode(...data.subarray(i, i + chunk));
+    }
+    const res = await Filesystem.writeFile({ path: name, data: btoa(bin), directory: Directory.Cache });
+    await Share.share({ title: name, url: res.uri, dialogTitle: 'Simpan file' });
+  } else {
+    const url = URL.createObjectURL(new Blob([data as BlobPart], { type: mime }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+}
+
 export async function exportBackup(agreements: Agreement[], permits: Permit[]) {
   const payload: BackupFile = {
     app: 'monitoring-pks',

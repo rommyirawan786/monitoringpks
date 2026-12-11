@@ -1,7 +1,7 @@
 {
   "name": "monitoring-pks-rs-pku-muhammadiyah-gombong",
   "private": true,
-  "version": "1.3.1",
+  "version": "1.4.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -24,7 +24,8 @@
     "@fortawesome/fontawesome-free": "^6.7.2",
     "@google/genai": "^1.38.0",
     "react": "^19.2.3",
-    "react-dom": "^19.2.3"
+    "react-dom": "^19.2.3",
+    "exceljs": "^4.4.0"
   },
   "devDependencies": {
     "@capacitor/assets": "^3.0.5",

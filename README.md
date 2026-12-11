@@ -21,6 +21,11 @@ npx cap sync android
 npx cap open android      # Build > Build APK(s)
 ```
 
+## Ekspor / Impor Excel (.xlsx)
+Bar **Excel (semua data)** di bawah halaman:
+- **Ekspor Excel**: satu file berisi sheet *Kerjasama* dan *Perijinan*. Kolom Status dan Sisa Hari berupa rumus, jadi tetap menyala bila dibuka di Excel.
+- **Impor Excel**: membaca file hasil ekspor aplikasi **maupun file monitoring asli** (sheet PKS Faskes / Operasional / Institusi Pendidikan / Perijinan Sarpras dikenali dari nama sheet, judul kolom dicari otomatis). Sheet Asuransi dan SIP/STR dilewati. Pilih sheet mana yang diimpor, lalu *Tambahkan* atau *Ganti*.
+
 ## Ekspor / Impor CSV
 Di bagian bawah halaman, bar **CSV Kerjasama / CSV Perijinan** (mengikuti tab yang aktif):
 - **Ekspor CSV**: seluruh data tab itu, format titik koma + UTF-8, langsung terbuka benar di Excel.
@@ -45,8 +50,8 @@ Tanpa ini, fitur lain tetap berjalan normal.
 
 ## Aplikasi Windows (.exe)
 Dibangun dengan Electron. Tersedia dua jenis file:
-- `Monitoring-PKS-Setup-1.3.1.exe` : installer (membuat shortcut di Desktop).
-- `Monitoring-PKS-Portable-1.3.1.exe` : langsung jalan tanpa instalasi (bisa dari flashdisk).
+- `Monitoring-PKS-Setup-1.4.0.exe` : installer (membuat shortcut di Desktop).
+- `Monitoring-PKS-Portable-1.4.0.exe` : langsung jalan tanpa instalasi (bisa dari flashdisk).
 
 Lewat GitHub: tab **Actions > Build Windows > Run workflow**, lalu unduh artifact **monitoring-pks-windows**.
 
