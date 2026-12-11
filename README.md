@@ -1,4 +1,4 @@
-# Monitoring PKS RS (Android)(Windows)
+# Monitoring PKS RS PKU Muhammadiyah Gombong (Android)
 
 Aplikasi Android (Capacitor + React). Data tersimpan di penyimpanan HP dan bisa dipakai tanpa internet.
 
@@ -50,8 +50,8 @@ Tanpa ini, fitur lain tetap berjalan normal.
 
 ## Aplikasi Windows (.exe)
 Dibangun dengan Electron. Tersedia dua jenis file:
-- `Monitoring-PKS-Setup-1.4.0.exe` : installer (membuat shortcut di Desktop).
-- `Monitoring-PKS-Portable-1.4.0.exe` : langsung jalan tanpa instalasi (bisa dari flashdisk).
+- `Monitoring-PKS-Setup-1.5.0.exe` : installer (membuat shortcut di Desktop).
+- `Monitoring-PKS-Portable-1.5.0.exe` : langsung jalan tanpa instalasi (bisa dari flashdisk).
 
 Lewat GitHub: tab **Actions > Build Windows > Run workflow**, lalu unduh artifact **monitoring-pks-windows**.
 
@@ -59,3 +59,11 @@ Di komputer Windows sendiri (Node.js 22): `npm install` lalu `npm run electron:b
 
 Data tersimpan di komputer (folder `%APPDATA%\Monitoring PKS`). Pakai **Cadangkan Data** secara berkala.
 Data di aplikasi Windows dan Android terpisah; pindahkan lewat Cadangkan Data > Pulihkan Data.
+
+## Nomor versi & build
+- Versi tampil di header, di bawah halaman, dan di judul jendela Windows. Klik **Riwayat perubahan** untuk melihat daftar update.
+- Setelah aplikasi diperbarui, muncul jendela "Aplikasi diperbarui" satu kali.
+- **Setiap update:** naikkan `version` di `package.json` dan tambah entri di paling atas `version.ts`.
+- Nomor **build** naik otomatis di setiap build GitHub Actions. APK dan installer Windows diberi nama
+  `Monitoring-PKS-<versi>-build<nomor>.apk/.exe`. Di Android, `versionName` = versi dan `versionCode` = nomor build,
+  sehingga terlihat di Pengaturan > Aplikasi > Monitoring PKS.

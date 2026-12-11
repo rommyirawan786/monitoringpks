@@ -3,11 +3,13 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Agreement, Permit, SortField, SortOrder, AIAnalysisResult, AppTab } from './types';
 import { agreementStatus, permitStatus, AGREEMENT_CATEGORIES } from './utils/dateUtils';
 import { analyzeAgreements, isAiAvailable } from './services/geminiService';
-import { loadAgreements, loadPermits, saveAgreements, savePermits, clearAll, exportBackup, parseBackup, saveTextFile, saveBinaryFile } from './services/storage';
+import { loadAgreements, loadPermits, saveAgreements, savePermits, clearAll, getLastSeenVersion, setLastSeenVersion, exportBackup, parseBackup, saveTextFile, saveBinaryFile } from './services/storage';
 import { buildXlsx, readXlsx } from './services/xlsx';
 import ImportXlsxDialog, { SheetStat } from './components/ImportXlsxDialog';
 import { parseCSV, toCSV, decodeCsvBytes, agreementsToRows, permitsToRows, templateRows, importRows, dupKey, CsvKind, SheetImport } from './services/csv';
 import ImportCsvDialog from './components/ImportCsvDialog';
+import AboutDialog from './components/AboutDialog';
+import { APP_VERSION, VERSION_LABEL } from './version';
 import AgreementForm from './components/AgreementForm';
 import PermitForm from './components/PermitForm';
 import AgreementTable from './components/AgreementTable';
@@ -63,6 +65,7 @@ const App: React.FC = () => {
   const [agreements, setAgreements] = useState<Agreement[]>([]);
   const [permits, setPermits] = useState<Permit[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
+  const [showAbout, setShowAbout] = useState<null | 'about' | 'updated'>(null);
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [aiMessage, setAiMessage] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -84,7 +87,13 @@ const App: React.FC = () => {
       setAgreements(a.map(x => ({ ...x, status: agreementStatus(x) })));
       setPermits(p.map(x => ({ ...x, status: permitStatus(x) })));
       setIsLoaded(true);
+
+      // Pemberitahuan sekali setelah aplikasi diperbarui ke versi baru
+      const lastSeen = await getLastSeenVersion();
+      if (lastSeen && lastSeen !== APP_VERSION) setShowAbout('updated');
+      if (lastSeen !== APP_VERSION) await setLastSeenVersion(APP_VERSION);
     })();
+    document.title = `Monitoring PKS ${VERSION_LABEL}`;
   }, []);
 
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -338,7 +347,7 @@ const App: React.FC = () => {
             </div>
             <div>
               <h1 className="text-lg font-bold tracking-tight uppercase">MONITORING PKS RS PKU MUHAMMADIYAH GOMBONG</h1>
-              <p className="text-indigo-100 text-[10px] font-medium uppercase tracking-wider">Arsip Digital</p>
+              <p className="text-indigo-100 text-[10px] font-medium uppercase tracking-wider">Arsip Digital · v{APP_VERSION}</p>
             </div>
           </div>
           
@@ -645,7 +654,16 @@ const App: React.FC = () => {
             Reset Database
           </button>
         </div>
+        <div className="text-center pb-2">
+          <button
+            onClick={() => setShowAbout('about')}
+            className="text-[10px] text-slate-400 hover:text-indigo-600 tracking-wide"
+          >
+            Monitoring PKS {VERSION_LABEL} · Riwayat perubahan
+          </button>
+        </div>
       </main>
+      {showAbout && <AboutDialog updated={showAbout === 'updated'} onClose={() => setShowAbout(null)} />}
       {xlsxImport && (
         <ImportXlsxDialog
           fileName={xlsxImport.fileName}
